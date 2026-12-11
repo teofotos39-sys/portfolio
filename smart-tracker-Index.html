@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    /* PRO: UI Upgrade — карточки, прогресс-бар, тёмная тема, мобильная версия */
+    :root {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --accent: #f97316;
+      --accent-soft: #ffedd5;
+      --done: #16a34a;
+    }
+
+    body.dark {
+      --bg: #111827;
+      --card: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --line: #374151;
+      --accent-soft: #3b2a1e;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 24px 16px 40px;
+      background: var(--bg);
+      color: var(--text);
+      transition: background .3s, color .3s;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, .05);
+    }
+
+    h1, h2 { margin-top: 0; }
+    h2 { font-size: 20px; }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .top h1 { margin: 0; }
+
+    .badges {
+      display: flex;
+      gap: 10px;
+      margin: 16px 0 10px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      flex: 1;
+      min-width: 120px;
+      background: var(--accent-soft);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .badge b {
+      display: block;
+      font-size: 22px;
+      color: var(--accent);
+    }
+
+    .badge span {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .bar {
+      height: 10px;
+      background: var(--line);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar div {
+      height: 100%;
+      width: 0;
+      background: var(--accent);
+      transition: width .4s;
+    }
+
+    .small {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 6px 0 0;
+    }
+
+    .add {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    input, select, textarea {
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    input { flex: 1; min-width: 180px; }
+
+    button {
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 15px;
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      font-weight: bold;
+    }
+
+    button:disabled { opacity: .5; cursor: wait; }
+
+    .habit {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .habit:last-child { border-bottom: 0; }
+
+    .habit .check {
+      width: 42px;
+      height: 42px;
+      font-size: 20px;
+      padding: 0;
+    }
+
+    .habit .name { flex: 1; }
+
+    .tag {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .done {
+      text-decoration: line-through;
+      opacity: .5;
+    }
+
+    .empty {
+      color: var(--muted);
+      text-align: center;
+      padding: 12px;
+    }
+
+    /* PRO: статистика за 7 дней */
+    .stat-row {
+      display: grid;
+      grid-template-columns: 1fr 44px 1fr;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 14px;
+    }
+
+    .stat-row .count {
+      text-align: right;
+      color: var(--muted);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 180px;
+    }
+
+    @media (max-width: 520px) {
+      body { padding: 12px 10px 30px; }
+      .card { padding: 16px; }
+      .stat-row { grid-template-columns: 1fr 40px 80px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <div class="top">
+      <h1>🔥 Smart Tracker</h1>
+      <button id="themeBtn" onclick="toggleTheme()" title="Тёмная тема">🌙</button>
+    </div>
+
+    <!-- PRO: XP, Level и прогресс дня -->
+    <div class="badges">
+      <div class="badge"><b id="todayBadge">–</b><span>сегодня</span></div>
+      <div class="badge"><b id="xpBadge">–</b><span>⭐ XP</span></div>
+      <div class="badge"><b id="levelBadge">–</b><span>🏆 Level</span></div>
+    </div>
+    <div class="bar"><div id="dayBar"></div></div>
+    <p class="small" id="progress">Загружаем...</p>
+  </div>
+
+  <div class="card add">
+    <input id="habitName" maxlength="80" placeholder="Новая привычка или задача"
+           onkeydown="if (event.key === 'Enter') addHabit()">
+    <!-- PRO: категория = сфера жизни -->
+    <select id="habitCategory"></select>
+    <button class="primary" id="addBtn" onclick="addHabit()">+ Добавить</button>
+  </div>
+
+  <div class="card">
+    <h2>Сегодня</h2>
+    <div id="habits"></div>
+  </div>
+
+  <div class="card">
+    <h2>📊 Последние 7 дней</h2>
+    <div id="stats"></div>
+    <p class="small" id="levelInfo"></p>
+  </div>
+
+  <div class="card">
+    <h2>🤖 Экспорт для AI</h2>
+    <button onclick="makeAIExport()">Подготовить анализ</button>
+    <br><br>
+    <textarea id="aiText" placeholder="Здесь появятся данные для AI"></textarea>
+  </div>
+
+  <script>
+    const SPHERES = [
+      { name: 'Здоровье', emoji: '🏃' },
+      { name: 'Учёба', emoji: '📚' },
+      { name: 'Работа', emoji: '💼' },
+      { name: 'Отдых', emoji: '🌴' },
+      { name: 'Отношения', emoji: '❤️' },
+      { name: 'Развитие', emoji: '🌱' },
+      { name: 'Творчество', emoji: '🎨' },
+      { name: 'Финансы', emoji: '💰' }
+    ];
+
+    // Список сфер в выпадающем меню
+    const select = document.getElementById('habitCategory');
+    SPHERES.forEach((s) => {
+      const option = document.createElement('option');
+      option.value = s.name;
+      option.textContent = s.emoji + ' ' + s.name;
+      if (s.name === 'Развитие') option.selected = true;
+      select.appendChild(option);
+    });
+
+    // ---------- Загрузка ----------
+    function loadDashboard() {
+      google.script.run
+        .withSuccessHandler(renderDashboard)
+        .withFailureHandler(showError)
+        .getDashboard();
+    }
+
+    function renderDashboard(data) {
+      renderHabits(data.habits);
+      renderStats(data.stats);
+    }
+
+    // ---------- Сегодня ----------
+    function renderHabits(habits) {
+      const box = document.getElementById('habits');
+      box.innerHTML = '';
+      let completed = 0;
+
+      if (habits.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = 'Пока пусто. Добавьте первую привычку!';
+        box.appendChild(empty);
+      }
+
+      habits.forEach((habit) => {
+        if (habit.done) completed++;
+
+        const row = document.createElement('div');
+        row.className = 'habit';
+
+        const button = document.createElement('button');
+        button.className = 'check';
+        button.textContent = habit.done ? '✅' : '⬜';
+        button.onclick = () => {
+          button.disabled = true;
+          google.script.run
+            .withSuccessHandler(renderDashboard)
+            .withFailureHandler((error) => {
+              showError(error);
+              loadDashboard();
+            })
+            .toggleHabitWeb(habit.id);
+        };
+
+        const text = document.createElement('span');
+        text.className = 'name' + (habit.done ? ' done' : '');
+        text.textContent = habit.name;
+
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = habit.emoji + ' ' + habit.category;
+
+        row.append(button, text, tag);
+        box.appendChild(row);
+      });
+
+      const percent = habits.length ? Math.round(completed / habits.length * 100) : 0;
+      document.getElementById('progress').textContent =
+        `Сегодня: ${completed} / ${habits.length} (${percent}%)`;
+      document.getElementById('todayBadge').textContent = `${completed}/${habits.length}`;
+      document.getElementById('dayBar').style.width = percent + '%';
+    }
+
+    // ---------- PRO: статистика и XP ----------
+    function renderStats(stats) {
+      document.getElementById('xpBadge').textContent = stats.xp;
+      document.getElementById('levelBadge').textContent = stats.level;
+      document.getElementById('levelInfo').textContent =
+        `До уровня ${stats.level + 1}: ${stats.xpPerLevel - stats.xpInLevel} XP (+10 XP за каждое выполнение)`;
+
+      const box = document.getElementById('stats');
+      box.innerHTML = '';
+
+      if (stats.habits.length === 0) {
+        box.innerHTML = '<div class="empty">Статистика появится после первых привычек.</div>';
+        return;
+      }
+
+      stats.habits.forEach((h) => {
+        const row = document.createElement('div');
+        row.className = 'stat-row';
+
+        const name = document.createElement('span');
+        name.textContent = h.emoji + ' ' + h.name;
+
+        const count = document.createElement('span');
+        count.className = 'count';
+        count.textContent = h.count + '/7';
+
+        const bar = document.createElement('div');
+        bar.className = 'bar';
+        const fill = document.createElement('div');
+        fill.style.width = Math.round(h.count / 7 * 100) + '%';
+        bar.appendChild(fill);
+
+        row.append(name, count, bar);
+        box.appendChild(row);
+      });
+    }
+
+    // ---------- Добавление ----------
+    function addHabit() {
+      const input = document.getElementById('habitName');
+      const btn = document.getElementById('addBtn');
+      const name = input.value.trim();
+      if (!name) {
+        input.focus();
+        return;
+      }
+
+      btn.disabled = true;
+      google.script.run
+        .withSuccessHandler((data) => {
+          input.value = '';
+          btn.disabled = false;
+          renderDashboard(data);
+        })
+        .withFailureHandler((error) => {
+          btn.disabled = false;
+          showError(error);
+        })
+        .addHabitWeb(name, select.value);
+    }
+
+    // ---------- Экспорт для AI ----------
+    function makeAIExport() {
+      google.script.run
+        .withSuccessHandler((text) => {
+          document.getElementById('aiText').value = text;
+        })
+        .withFailureHandler(showError)
+        .exportForAI();
+    }
+
+    // ---------- PRO: тёмная тема ----------
+    function applyTheme(dark) {
+      document.body.classList.toggle('dark', dark);
+      document.getElementById('themeBtn').textContent = dark ? '☀️' : '🌙';
+    }
+
+    function toggleTheme() {
+      const dark = !document.body.classList.contains('dark');
+      applyTheme(dark);
+      try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) {}
+    }
+
+    function initTheme() {
+      let saved = null;
+      try { saved = localStorage.getItem('theme'); } catch (e) {}
+      const prefersDark = window.matchMedia &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches;
+      applyTheme(saved ? saved === 'dark' : prefersDark);
+    }
+
+    function showError(error) {
+      alert('Ошибка: ' + error.message);
+    }
+
+    initTheme();
+    loadDashboard();
+  </script>
+</body>
+</html>

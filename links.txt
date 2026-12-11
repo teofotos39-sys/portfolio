@@ -1,0 +1,7 @@
+Сайт-портфолио (GitHub Pages): [вставить ссылку https://ИМЯ.github.io/РЕПОЗИТОРИЙ/]
+Репозиторий GitHub: [вставить ссылку https://github.com/ИМЯ/РЕПОЗИТОРИЙ]
+
+Демо проектов:
+- Квадратная птица: [ссылка на сайт]/square-bird.html
+- HabitQuest: [ссылка на сайт]/habitquest.html
+- Smart Tracker (Web App): https://script.google.com/macros/s/AKfycbx53x7lxsST55wY4nZbsR0keGrIxMFt_36sM3Qt1XRvgYaAX-ivdR0bhdO5aFRvMbjeng/exec

@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Моё изменение 1: своё название приложения -->
+  <title>HabitQuest — трекер привычек</title>
+  <style>
+    /* Моё изменение 2: свой основной цвет (фиолетовая тема) */
+    :root {
+      --main: #7c3aed;
+      --main-dark: #5b21b6;
+      --main-light: #ede9fe;
+      --done: #16a34a;
+      --danger: #dc2626;
+      --text: #1f2937;
+      --muted: #6b7280;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(160deg, #f5f3ff, #e0e7ff);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 620px;
+      margin: 40px auto;
+      padding: 28px;
+      background: #fff;
+      border-radius: 18px;
+      box-shadow: 0 12px 32px rgba(91, 33, 182, 0.15);
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      color: var(--main-dark);
+    }
+
+    .subtitle {
+      margin: 0 0 20px;
+      color: var(--muted);
+    }
+
+    /* Блок XP и Level */
+    .stats {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .stat {
+      flex: 1;
+      padding: 12px;
+      background: var(--main-light);
+      border-radius: 12px;
+      text-align: center;
+    }
+
+    .stat-value {
+      display: block;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--main-dark);
+    }
+
+    .stat-label {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .progress {
+      height: 10px;
+      background: var(--main-light);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0;
+      background: var(--main);
+      transition: width 0.3s;
+    }
+
+    /* Форма добавления */
+    .add-form {
+      display: flex;
+      gap: 8px;
+    }
+
+    .add-form input {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 16px;
+      border: 2px solid var(--main-light);
+      border-radius: 10px;
+    }
+
+    .add-form input:focus {
+      outline: none;
+      border-color: var(--main);
+    }
+
+    button {
+      cursor: pointer;
+      font-size: 15px;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .btn-add {
+      background: var(--main);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .btn-add:hover { background: var(--main-dark); }
+
+    .message {
+      min-height: 22px;
+      margin: 6px 0 12px;
+      font-size: 14px;
+      color: var(--danger);
+    }
+
+    /* PRO: фильтр */
+    .filters {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .filter-btn {
+      background: #f3f4f6;
+      color: var(--text);
+      padding: 6px 12px;
+      font-size: 14px;
+    }
+
+    .filter-btn.active {
+      background: var(--main);
+      color: #fff;
+    }
+
+    /* Список привычек */
+    .habit-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .habit {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      margin-bottom: 8px;
+      border: 2px solid #f3f4f6;
+      border-radius: 12px;
+    }
+
+    .habit.done {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+    }
+
+    .habit-title {
+      flex: 1;
+      word-break: break-word;
+    }
+
+    .habit.done .habit-title {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .habit-reward {
+      font-size: 13px;
+      color: var(--main-dark);
+      white-space: nowrap;
+    }
+
+    .btn-toggle {
+      background: var(--main-light);
+      color: var(--main-dark);
+      min-width: 130px;
+    }
+
+    .habit.done .btn-toggle {
+      background: var(--done);
+      color: #fff;
+    }
+
+    .btn-delete {
+      background: #fee2e2;
+      color: var(--danger);
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 16px;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <!-- Моё изменение 1: своё название приложения -->
+    <h1>⚔️ HabitQuest</h1>
+    <p class="subtitle">Выполняй привычки, получай XP и повышай уровень.</p>
+
+    <section class="stats">
+      <div class="stat">
+        <span class="stat-value" id="xp-value">0</span>
+        <span class="stat-label">XP</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="level-value">1</span>
+        <span class="stat-label">Level</span>
+      </div>
+      <!-- PRO: статистика -->
+      <div class="stat">
+        <span class="stat-value" id="done-stat">0 / 0</span>
+        <span class="stat-label" id="percent-stat">выполнено · 0%</span>
+      </div>
+    </section>
+    <div class="progress" title="Прогресс до следующего уровня">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+
+    <form class="add-form" id="add-form">
+      <input id="habit-input" type="text" maxlength="200"
+             placeholder="Новая привычка, например: Выпить воду">
+      <button class="btn-add" type="submit">Добавить</button>
+    </form>
+    <p class="message" id="message"></p>
+
+    <!-- PRO: фильтр -->
+    <div class="filters" id="filters">
+      <button class="filter-btn active" type="button" data-filter="all">Все</button>
+      <button class="filter-btn" type="button" data-filter="done">Выполненные</button>
+      <button class="filter-btn" type="button" data-filter="todo">Невыполненные</button>
+    </div>
+
+    <ul class="habit-list" id="habit-list"></ul>
+  </main>
+
+  <script>
+    // ===== Данные =====
+    const HABIT_REWARD = 10;     // награда каждой новой привычки
+    const MAX_TITLE = 80;        // максимальная длина названия
+    const HABITS_KEY = "habits"; // ключ localStorage для массива
+    const XP_KEY = "xp";         // ключ localStorage для общего XP
+
+    let habits = [];             // массив привычек: { id, title, xp, done }
+    let xp = 0;                  // общий XP игрока
+    let idCounter = 0;           // помогает делать id уникальным
+    let currentFilter = "all";   // PRO: "all" | "done" | "todo"
+
+    // ===== Элементы страницы =====
+    const form = document.getElementById("add-form");
+    const input = document.getElementById("habit-input");
+    const list = document.getElementById("habit-list");
+    const message = document.getElementById("message");
+    const xpValue = document.getElementById("xp-value");
+    const levelValue = document.getElementById("level-value");
+    const progressBar = document.getElementById("progress-bar");
+    const doneStat = document.getElementById("done-stat");
+    const percentStat = document.getElementById("percent-stat");
+    const filters = document.getElementById("filters");
+
+    function showMessage(text) {
+      message.textContent = text;
+    }
+
+    // Уникальный id даже при быстром добавлении:
+    // время + счётчик + проверка, что такого id ещё нет.
+    function createId() {
+      let id;
+      do {
+        idCounter++;
+        id = Date.now().toString(36) + "-" + idCounter;
+      } while (habits.some(h => h.id === id));
+      return id;
+    }
+
+    // ===== CRUD =====
+
+    // Create: добавить привычку. XP не меняется.
+    function addHabit(title) {
+      const cleanTitle = String(title).trim();
+
+      if (cleanTitle.length === 0) {
+        showMessage("Введите название привычки.");
+        return false;
+      }
+      if (cleanTitle.length > MAX_TITLE) {
+        showMessage("Название слишком длинное: максимум " + MAX_TITLE + " символов.");
+        return false;
+      }
+
+      habits.push({
+        id: createId(),
+        title: cleanTitle,
+        xp: HABIT_REWARD,
+        done: false
+      });
+      showMessage("");
+      saveData();
+      renderHabits();
+      return true;
+    }
+
+    // Update: отметить или снять выполнение.
+    function toggleHabit(id) {
+      const habit = habits.find(h => h.id === id);
+      if (!habit) return;
+
+      if (habit.done) {
+        habit.done = false;
+        xp -= habit.xp;      // сняли отметку — вычитаем награду
+      } else {
+        habit.done = true;
+        xp += habit.xp;      // выполнили — прибавляем награду
+      }
+      saveData();
+      renderHabits();
+    }
+
+    // Delete: удалить привычку.
+    function deleteHabit(id) {
+      const habit = habits.find(h => h.id === id);
+      if (!habit) return;
+
+      if (habit.done) {
+        xp -= habit.xp;      // удалили выполненную — вычитаем её награду
+      }
+      habits = habits.filter(h => h.id !== id);
+      saveData();
+      renderHabits();
+    }
+
+    function getLevel() {
+      return 1 + Math.floor(xp / 100);
+    }
+
+    // PRO: какие привычки показывать при текущем фильтре.
+    // Фильтр только скрывает записи на экране, массив и localStorage не меняются.
+    function getVisibleHabits() {
+      if (currentFilter === "done") return habits.filter(h => h.done);
+      if (currentFilter === "todo") return habits.filter(h => !h.done);
+      return habits;
+    }
+
+    // Read: нарисовать список, XP, Level и статистику.
+    function renderHabits() {
+      list.innerHTML = "";
+      const visible = getVisibleHabits();
+
+      if (visible.length === 0) {
+        const empty = document.createElement("li");
+        empty.className = "empty";
+        empty.textContent = habits.length === 0
+          ? "Пока нет привычек. Добавьте первую!"
+          : "В этом фильтре привычек нет.";
+        list.appendChild(empty);
+      }
+
+      for (const habit of visible) {
+        const li = document.createElement("li");
+        li.className = "habit" + (habit.done ? " done" : "");
+
+        const title = document.createElement("span");
+        title.className = "habit-title";
+        title.textContent = habit.title; // textContent — безопасный вывод текста
+
+        const reward = document.createElement("span");
+        reward.className = "habit-reward";
+        reward.textContent = "+" + habit.xp + " XP";
+
+        const toggleBtn = document.createElement("button");
+        toggleBtn.type = "button";
+        toggleBtn.className = "btn-toggle";
+        toggleBtn.textContent = habit.done ? "✓ Выполнено" : "Выполнить";
+        toggleBtn.addEventListener("click", () => toggleHabit(habit.id));
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "btn-delete";
+        deleteBtn.textContent = "Удалить";
+        deleteBtn.addEventListener("click", (event) => {
+          event.stopPropagation(); // клик удаления не переключает выполнение
+          deleteHabit(habit.id);
+        });
+
+        li.append(title, reward, toggleBtn, deleteBtn);
+        list.appendChild(li);
+      }
+
+      // XP и Level
+      xpValue.textContent = xp;
+      levelValue.textContent = getLevel();
+      progressBar.style.width = (xp % 100) + "%";
+
+      // PRO: статистика
+      const doneCount = habits.filter(h => h.done).length;
+      const percent = habits.length === 0
+        ? 0
+        : Math.round(doneCount / habits.length * 100);
+      doneStat.textContent = doneCount + " / " + habits.length;
+      percentStat.textContent = "выполнено · " + percent + "%";
+
+      // PRO: подсветка активной кнопки фильтра
+      for (const btn of filters.querySelectorAll(".filter-btn")) {
+        btn.classList.toggle("active", btn.dataset.filter === currentFilter);
+      }
+    }
+
+    // ===== Сохранение =====
+
+    function saveData() {
+      try {
+        localStorage.setItem(HABITS_KEY, JSON.stringify(habits));
+        localStorage.setItem(XP_KEY, String(xp));
+      } catch (error) {
+        console.error("Ошибка сохранения:", error);
+        showMessage("Не удалось сохранить: изменения остаются только в памяти до закрытия страницы.");
+      }
+    }
+
+    // Проверка одной привычки: нужные поля и допустимые значения.
+    function isValidHabit(h) {
+      return h !== null
+        && typeof h === "object"
+        && (typeof h.id === "string" || typeof h.id === "number")
+        && String(h.id).length > 0
+        && typeof h.title === "string"
+        && h.title.trim().length >= 1
+        && h.title.trim().length <= MAX_TITLE
+        && Number.isFinite(h.xp)
+        && h.xp >= 0
+        && typeof h.done === "boolean";
+    }
+
+    // Если данные повреждены — сохраняем исходную строку в habits_backup.
+    function backupBrokenData(raw) {
+      try {
+        localStorage.setItem("habits_backup", raw);
+      } catch (error) {
+        console.error("Не удалось сохранить резервную копию:", error);
+      }
+    }
+
+    function loadHabits() {
+      let raw;
+      try {
+        raw = localStorage.getItem(HABITS_KEY);
+      } catch (error) {
+        console.error("localStorage недоступен:", error);
+        showMessage("Хранилище недоступно: данные не будут сохраняться после закрытия.");
+        return [];
+      }
+
+      if (raw === null) return []; // записи ещё нет — пустой список
+
+      try {
+        const data = JSON.parse(raw);
+        if (!Array.isArray(data)) {
+          throw new Error("habits — не массив");
+        }
+        const valid = data.filter(isValidHabit);
+        if (valid.length !== data.length) {
+          backupBrokenData(raw);
+          showMessage("Часть сохранённых привычек повреждена и пропущена. Копия — в habits_backup.");
+        }
+        // Повторяющиеся id оставляем только один раз.
+        const seen = new Set();
+        return valid.filter(h => {
+          const key = String(h.id);
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      } catch (error) {
+        console.error("Повреждённые данные habits:", error);
+        backupBrokenData(raw);
+        showMessage("Сохранённые данные повреждены. Начинаем с пустого списка, копия — в habits_backup.");
+        return [];
+      }
+    }
+
+    // В Base общий XP = сумма наград выполненных привычек.
+    function loadXp(list) {
+      const expected = list
+        .filter(h => h.done)
+        .reduce((sum, h) => sum + h.xp, 0);
+
+      let saved = null;
+      try {
+        saved = localStorage.getItem(XP_KEY);
+      } catch (error) {
+        return expected;
+      }
+
+      if (saved === null) return expected; // записи ещё нет
+
+      const number = Number(saved);
+      if (!Number.isFinite(number) || number !== expected) {
+        console.warn("XP не совпадал со списком и восстановлен:", saved, "→", expected);
+        return expected;
+      }
+      return number;
+    }
+
+    // ===== События =====
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (addHabit(input.value)) {
+        input.value = "";
+      }
+      input.focus();
+    });
+
+    // PRO: переключение фильтра
+    filters.addEventListener("click", (event) => {
+      const btn = event.target.closest(".filter-btn");
+      if (!btn) return;
+      currentFilter = btn.dataset.filter;
+      renderHabits();
+    });
+
+    // ===== Запуск: сначала загрузка, потом первая отрисовка =====
+    habits = loadHabits();
+    xp = loadXp(habits);
+    saveData();
+    renderHabits();
+  </script>
+</body>
+</html>

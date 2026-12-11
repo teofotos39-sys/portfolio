@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Квадратная птица — браузерная игра</title>
+
+    <!-- Шрифт. Если интернета нет, игра покажет обычный Arial. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+
+    <!-- ============================================================
+         CSS — ВНЕШНИЙ ВИД СТРАНИЦЫ ВОКРУГ ИГРЫ
+         (сама игра рисуется в JavaScript на элементе <canvas>)
+         ============================================================ -->
+    <style>
+        :root {
+            --yellow: #ffd500;
+            --black: #000000;
+            --white: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            padding: 20px 20px 32px;
+            display: flex;
+            justify-content: center;
+            color: var(--white);
+            font-family: "Manrope", Arial, sans-serif;
+            line-height: 1.5;
+            /* Фон: свечение и сетка, как на сайте-портфолио */
+            background:
+                radial-gradient(600px circle at 80% 0%, rgba(255, 213, 0, 0.16), transparent 70%),
+                linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px) 0 0 / 48px 48px,
+                linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px) 0 0 / 48px 48px,
+                var(--black);
+        }
+
+        /* Колонка с игрой. Ширина подстраивается под экран,
+           чтобы поле целиком помещалось и на ноутбуке, и на телефоне. */
+        .game {
+            width: min(100%, 400px, max(240px, calc((100vh - 250px) * 0.6667)));
+        }
+
+        h1 {
+            margin: 0 0 12px;
+            font-size: 1.6rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+            color: var(--yellow);
+        }
+
+        /* ---------- Табло: очки, рекорд, уровень, щит ---------- */
+        .hud {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .hud div {
+            font-size: 0.75rem;
+        }
+
+        .hud strong {
+            display: block;
+            font-size: 1.35rem;
+            font-weight: 800;
+            line-height: 1.2;
+            color: var(--yellow);
+        }
+
+        /* ---------- Рамка с игровым полем ---------- */
+        .frame {
+            position: relative;
+            border: 3px solid var(--yellow);
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 8px 8px 0 var(--yellow);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            touch-action: none;       /* чтобы касание не прокручивало страницу */
+            user-select: none;
+            cursor: pointer;
+        }
+
+        /* ---------- Экраны «Начало» и «Игра окончена» поверх поля ---------- */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 14px;
+            padding: 24px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.8);
+        }
+
+        .overlay[hidden] {
+            display: none;
+        }
+
+        .overlay h2 {
+            margin: 0;
+            font-size: 1.5rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: var(--yellow);
+        }
+
+        .overlay p {
+            margin: 0;
+            max-width: 17em;
+        }
+
+        /* ---------- Кнопки ---------- */
+        .button {
+            font: inherit;
+            font-weight: 600;
+            color: var(--black);
+            background: var(--yellow);
+            border: 2px solid var(--yellow);
+            border-radius: 999px;
+            padding: 12px 28px;
+            margin-top: 6px;
+            cursor: pointer;
+            box-shadow: 0 0 0 var(--white);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .button:active {
+            transform: translate(0, 0);
+            box-shadow: 0 0 0 var(--white);
+        }
+
+        .button:focus-visible {
+            outline: 3px solid var(--white);
+            outline-offset: 4px;
+        }
+
+        @media (hover: hover) {
+            .button:hover {
+                transform: translate(-3px, -3px);
+                box-shadow: 6px 6px 0 var(--white);
+            }
+        }
+
+        .hint {
+            margin: 22px 0 0;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+
+<!-- ============================================================
+     HTML — ЧТО ЕСТЬ НА СТРАНИЦЕ
+     ============================================================ -->
+<body>
+    <main class="game">
+        <h1>Квадратная птица</h1>
+
+        <!-- Табло. Числа сюда записывает JavaScript. -->
+        <div class="hud">
+            <div>Очки <strong id="score">0</strong></div>
+            <div>Рекорд <strong id="best">0</strong></div>
+            <div>Уровень <strong id="level">1</strong></div>
+            <div>Щит <strong id="shield">нет</strong></div>
+        </div>
+
+        <div class="frame">
+            <!-- Игровое поле. Всё, что происходит в игре, рисуется здесь. -->
+            <canvas id="game" width="400" height="600" aria-label="Игровое поле"></canvas>
+
+            <!-- Экран начала -->
+            <div class="overlay" id="start-screen">
+                <h2>Как играть</h2>
+                <p>Пролетайте между столбами и не касайтесь земли. Каждый столб приносит 1 очко.</p>
+                <p>Каждые 3 очка игра ускоряется. Жёлтый кружок даёт щит: он спасает от одного удара о столб.</p>
+                <button class="button" id="start-button" type="button">Начать</button>
+            </div>
+
+            <!-- Экран конца игры -->
+            <div class="overlay" id="over-screen" hidden>
+                <h2>Птица упала</h2>
+                <p id="over-text">Счёт: 0.</p>
+                <button class="button" id="restart-button" type="button">Ещё раз</button>
+            </div>
+        </div>
+
+        <p class="hint">Взмах: пробел, клик или касание. Начать заново: Enter.</p>
+    </main>
+
+    <!-- ============================================================
+         JavaScript — ЛОГИКА ИГРЫ
+         ============================================================ -->
+    <script>
+        /* ============================================================
+           1. НАСТРОЙКИ. МОЖНО ИЗМЕНИТЬ: поменяй число и посмотри,
+              как изменится игра.
+           ============================================================ */
+        const WIDTH = 400;             // ширина игрового поля
+        const HEIGHT = 600;            // высота игрового поля
+        const GROUND_HEIGHT = 60;      // высота земли
+        const BIRD_SIZE = 34;          // размер птицы
+        const GRAVITY = 1500;          // притяжение: чем больше число, тем быстрее птица падает
+        const FLAP_POWER = 430;        // сила взмаха: чем больше число, тем выше прыжок
+        const PIPE_WIDTH = 64;         // ширина столба
+        const PIPE_GAP = 170;          // высота прохода между верхним и нижним столбом
+        const PIPE_DISTANCE = 230;     // расстояние между соседними столбами
+        const START_SPEED = 150;       // скорость игры на 1 уровне (пикселей в секунду)
+        const SPEED_STEP = 20;         // на сколько растёт скорость с каждым уровнем
+        const MAX_SPEED = 270;         // быстрее этого игра не разгоняется
+        const POINTS_PER_LEVEL = 3;    // сколько очков нужно для нового уровня
+        const BONUS_CHANCE = 0.5;      // шанс появления щита: 0.5 — это 50%
+
+        const YELLOW = "#ffd500";
+        const BLACK = "#000000";
+        const WHITE = "#ffffff";
+
+        /* ============================================================
+           2. СОСТОЯНИЕ ИГРЫ: всё, что игра «помнит» прямо сейчас
+           ============================================================ */
+        let gameState = "start";       // "start" — заставка, "playing" — идёт игра, "over" — конец
+        let score = 0;                 // очки
+        let best = 0;                  // рекорд
+        let level = 1;                 // уровень
+        let speed = START_SPEED;       // текущая скорость игры
+        let shield = false;            // есть ли у птицы щит
+        let bird = { x: 90, y: 250, speedY: 0 };   // где птица и как быстро движется по вертикали
+        let pipes = [];                // список столбов на экране
+        let bonus = null;              // бонус-щит на поле (null — бонуса нет)
+        let message = "";              // короткая надпись на поле («Уровень 2»)
+        let messageTimer = 0;          // сколько секунд ещё показывать надпись
+        let distance = 0;              // сколько пикселей пролетела птица (для движения фона)
+        let canRestart = true;         // защита от случайного перезапуска сразу после проигрыша
+        let lastTime = 0;              // время прошлого кадра
+
+        /* ============================================================
+           3. ЭЛЕМЕНТЫ СТРАНИЦЫ
+           ============================================================ */
+        const canvas = document.getElementById("game");
+        const ctx = canvas.getContext("2d");            // «кисть», которой рисуем на поле
+        const startScreen = document.getElementById("start-screen");
+        const overScreen = document.getElementById("over-screen");
+        const overText = document.getElementById("over-text");
+        const startButton = document.getElementById("start-button");
+        const restartButton = document.getElementById("restart-button");
+
+        // Делаем картинку чёткой на экранах с высокой плотностью пикселей
+        const pixelRatio = window.devicePixelRatio || 1;
+        canvas.width = WIDTH * pixelRatio;
+        canvas.height = HEIGHT * pixelRatio;
+        ctx.scale(pixelRatio, pixelRatio);
+
+        const stripes = makeStripes();                  // чёрно-жёлтый узор для столбов и земли
+
+        /* ============================================================
+           4. РЕКОРД (Pro): хранится в браузере и не пропадает
+              после закрытия страницы
+           ============================================================ */
+        try {
+            best = Number(localStorage.getItem("square-bird-best")) || 0;
+        } catch (error) {
+            best = 0;       // если браузер запретил хранилище, просто начинаем с нуля
+        }
+
+        function saveBest() {
+            try {
+                localStorage.setItem("square-bird-best", best);
+            } catch (error) {
+                // рекорд не сохранится, но игра продолжит работать
+            }
+        }
+
+        /* ============================================================
+           5. ФУНКЦИИ ИГРЫ
+           ============================================================ */
+
+        // Начинает игру заново: возвращает всё состояние к начальному
+        function startGame() {
+            if (!canRestart) {
+                return;
+            }
+
+            score = 0;
+            level = 1;
+            speed = START_SPEED;
+            shield = false;
+            bird = { x: 90, y: 250, speedY: 0 };
+            pipes = [];
+            bonus = null;
+            message = "";
+            messageTimer = 0;
+
+            addPipe(WIDTH + 120);          // первый столб появляется чуть позже
+            flap();                        // первый взмах, чтобы птица не упала сразу
+
+            startScreen.hidden = true;
+            overScreen.hidden = true;
+            gameState = "playing";
+            updateHud();
+        }
+
+        // Взмах: птица получает скорость вверх
+        function flap() {
+            bird.speedY = -FLAP_POWER;
+        }
+
+        // Добавляет новый столб со случайной высотой прохода
+        function addPipe(x) {
+            const minGapY = 80;
+            const maxGapY = HEIGHT - GROUND_HEIGHT - PIPE_GAP - 80;
+            const gapY = minGapY + Math.random() * (maxGapY - minGapY);
+
+            pipes.push({ x: x, gapY: gapY, passed: false, broken: false });
+
+            // Случайный бонус: иногда между столбами появляется щит
+            if (bonus === null && !shield && Math.random() < BONUS_CHANCE) {
+                bonus = {
+                    x: x + PIPE_WIDTH / 2 + PIPE_DISTANCE / 2,
+                    y: 150 + Math.random() * 240
+                };
+            }
+        }
+
+        // Проверяет, врезалась ли птица в столб. Возвращает true или false.
+        function hitsPipe(pipe) {
+            const besidePipe = bird.x + BIRD_SIZE > pipe.x && bird.x < pipe.x + PIPE_WIDTH;
+            const insideGap = bird.y > pipe.gapY && bird.y + BIRD_SIZE < pipe.gapY + PIPE_GAP;
+
+            return besidePipe && !insideGap;
+        }
+
+        // Начисляет очко и проверяет, не пора ли перейти на новый уровень
+        function addPoint() {
+            score = score + 1;
+
+            // CHALLENGE: каждые POINTS_PER_LEVEL очков уровень растёт, игра ускоряется
+            if (score % POINTS_PER_LEVEL === 0) {
+                level = level + 1;
+                speed = Math.min(speed + SPEED_STEP, MAX_SPEED);
+                showMessage("Уровень " + level);
+            }
+
+            updateHud();
+        }
+
+        // Показывает короткую надпись на игровом поле
+        function showMessage(text) {
+            message = text;
+            messageTimer = 1.5;
+        }
+
+        // Записывает числа из состояния игры в табло на странице
+        function updateHud() {
+            document.getElementById("score").textContent = score;
+            document.getElementById("best").textContent = best;
+            document.getElementById("level").textContent = level;
+            document.getElementById("shield").textContent = shield ? "есть" : "нет";
+        }
+
+        // Заканчивает игру: показывает результат и обновляет рекорд
+        function endGame() {
+            gameState = "over";
+
+            if (score > best) {
+                best = score;
+                saveBest();
+                overText.textContent = "Счёт: " + score + ". Это новый рекорд!";
+            } else {
+                overText.textContent = "Счёт: " + score + ". Рекорд: " + best + ".";
+            }
+
+            overScreen.hidden = false;
+            updateHud();
+
+            // Полсекунды не даём перезапустить игру, чтобы лишний клик не начал её случайно
+            canRestart = false;
+            setTimeout(function () {
+                canRestart = true;
+            }, 500);
+        }
+
+        /* ============================================================
+           6. ОБНОВЛЕНИЕ: что меняется в игре каждый кадр
+              dt — сколько секунд прошло с прошлого кадра
+           ============================================================ */
+        function update(dt) {
+            // Птица падает: притяжение увеличивает скорость, скорость меняет высоту
+            bird.speedY = bird.speedY + GRAVITY * dt;
+            bird.y = bird.y + bird.speedY * dt;
+
+            // Выше верхнего края улететь нельзя
+            if (bird.y < 0) {
+                bird.y = 0;
+                bird.speedY = 0;
+            }
+
+            // УСЛОВИЕ ПОРАЖЕНИЯ: птица коснулась земли
+            if (bird.y + BIRD_SIZE > HEIGHT - GROUND_HEIGHT) {
+                endGame();
+                return;
+            }
+
+            // Мир движется влево: чем выше скорость, тем больше шаг
+            const step = speed * dt;
+            distance = distance + step;
+
+            for (const pipe of pipes) {
+                pipe.x = pipe.x - step;
+
+                // Птица пролетела столб: начисляем очко (один раз за столб)
+                if (!pipe.passed && pipe.x + PIPE_WIDTH < bird.x) {
+                    pipe.passed = true;
+                    addPoint();
+                }
+
+                // УСЛОВИЕ ПОРАЖЕНИЯ: птица врезалась в столб
+                if (!pipe.broken && hitsPipe(pipe)) {
+                    if (shield) {
+                        shield = false;            // щит потрачен
+                        pipe.broken = true;        // сквозь этот столб теперь можно пролететь
+                        showMessage("Щит спас!");
+                        updateHud();
+                    } else {
+                        endGame();
+                        return;
+                    }
+                }
+            }
+
+            // Последний столб отъехал достаточно далеко: добавляем новый за правым краем
+            const lastPipe = pipes[pipes.length - 1];
+            if (lastPipe.x < WIDTH - PIPE_DISTANCE) {
+                addPipe(WIDTH);
+            }
+
+            // Столб уехал за левый край: убираем его из списка
+            if (pipes[0].x < -PIPE_WIDTH - 10) {
+                pipes.shift();
+            }
+
+            // Бонус тоже движется влево. Если птица рядом, она получает щит.
+            if (bonus !== null) {
+                bonus.x = bonus.x - step;
+
+                const dx = Math.abs(bird.x + BIRD_SIZE / 2 - bonus.x);
+                const dy = Math.abs(bird.y + BIRD_SIZE / 2 - bonus.y);
+
+                if (dx < 30 && dy < 30) {
+                    shield = true;
+                    bonus = null;
+                    showMessage("Щит получен!");
+                    updateHud();
+                } else if (bonus.x < -30) {
+                    bonus = null;
+                }
+            }
+
+            // Надпись на поле постепенно исчезает
+            if (messageTimer > 0) {
+                messageTimer = messageTimer - dt;
+            }
+        }
+
+        /* ============================================================
+           7. РИСОВАНИЕ: каждый кадр поле рисуется заново
+           ============================================================ */
+        function draw(time) {
+            drawBackground();
+
+            for (const pipe of pipes) {
+                drawPipe(pipe);
+            }
+
+            drawBonus(time);
+            drawGround();
+            drawBird(time);
+            drawText();
+        }
+
+        // Создаёт маленькую плитку с чёрно-жёлтыми полосами.
+        // Этой плиткой, как обоями, закрашиваются концы столбов и край земли.
+        function makeStripes() {
+            const tile = document.createElement("canvas");
+            tile.width = 24;
+            tile.height = 24;
+
+            const t = tile.getContext("2d");
+            t.fillStyle = YELLOW;
+            t.fillRect(0, 0, 24, 24);
+
+            t.fillStyle = BLACK;
+            t.beginPath();
+            t.moveTo(0, 0);
+            t.lineTo(12, 0);
+            t.lineTo(0, 12);
+            t.fill();
+
+            t.beginPath();
+            t.moveTo(24, 0);
+            t.lineTo(24, 12);
+            t.lineTo(12, 24);
+            t.lineTo(0, 24);
+            t.fill();
+
+            return ctx.createPattern(tile, "repeat");
+        }
+
+        // Закрашивает прямоугольник полосами
+        function drawStripes(x, y, width, height) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = stripes;
+            ctx.fillRect(0, 0, width, height);
+            ctx.restore();
+        }
+
+        function drawBackground() {
+            // Чёрное ночное небо
+            ctx.fillStyle = BLACK;
+            ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+            // Мягкое жёлтое свечение в углу
+            const glow = ctx.createRadialGradient(330, 60, 0, 330, 60, 380);
+            glow.addColorStop(0, "rgba(255, 213, 0, 0.22)");
+            glow.addColorStop(1, "rgba(255, 213, 0, 0)");
+            ctx.fillStyle = glow;
+            ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+            // Сетка. Она движется медленнее столбов, поэтому кажется далёкой.
+            const shift = (distance * 0.3) % 40;
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+
+            for (let x = -shift; x < WIDTH; x = x + 40) {
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, HEIGHT);
+            }
+
+            for (let y = 0; y < HEIGHT; y = y + 40) {
+                ctx.moveTo(0, y);
+                ctx.lineTo(WIDTH, y);
+            }
+
+            ctx.stroke();
+        }
+
+        function drawPipe(pipe) {
+            const bottomY = pipe.gapY + PIPE_GAP;
+            const groundY = HEIGHT - GROUND_HEIGHT;
+
+            // Столб, сломанный щитом, становится полупрозрачным
+            if (pipe.broken) {
+                ctx.globalAlpha = 0.3;
+            }
+
+            // Верхний и нижний столб
+            ctx.fillStyle = YELLOW;
+            ctx.fillRect(pipe.x, 0, PIPE_WIDTH, pipe.gapY);
+            ctx.fillRect(pipe.x, bottomY, PIPE_WIDTH, groundY - bottomY);
+
+            // Полосатые концы столбов у прохода
+            drawStripes(pipe.x - 4, pipe.gapY - 24, PIPE_WIDTH + 8, 24);
+            drawStripes(pipe.x - 4, bottomY, PIPE_WIDTH + 8, 24);
+
+            ctx.globalAlpha = 1;
+        }
+
+        function drawBonus(time) {
+            if (bonus === null) {
+                return;
+            }
+
+            // Бонус слегка «дышит»: радиус меняется со временем
+            const radius = 11 + Math.sin(time / 150) * 2;
+
+            ctx.fillStyle = YELLOW;
+            ctx.beginPath();
+            ctx.arc(bonus.x, bonus.y, radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = WHITE;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(bonus.x, bonus.y, radius + 7, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        function drawGround() {
+            const groundY = HEIGHT - GROUND_HEIGHT;
+
+            ctx.fillStyle = "#1a1a1a";
+            ctx.fillRect(0, groundY, WIDTH, GROUND_HEIGHT);
+
+            // Полосатый край земли движется вместе со столбами
+            drawStripes(-(distance % 24), groundY, WIDTH + 24, 18);
+        }
+
+        function drawBird(time) {
+            const half = BIRD_SIZE / 2;
+            const centerX = bird.x + half;
+            const centerY = bird.y + half;
+
+            // Наклон: при взлёте нос смотрит вверх, при падении вниз
+            let angle = bird.speedY / 700;
+            if (angle > 1) {
+                angle = 1;
+            }
+            if (angle < -0.5) {
+                angle = -0.5;
+            }
+
+            // Крыло машет, пока игра не закончилась
+            let wingY = 0;
+            if (gameState !== "over") {
+                wingY = Math.sin(time / 60) * 4;
+            }
+
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            ctx.rotate(angle);
+
+            ctx.fillStyle = WHITE;                                  // тело
+            ctx.fillRect(-half, -half, BIRD_SIZE, BIRD_SIZE);
+
+            ctx.fillStyle = YELLOW;
+            ctx.fillRect(half - 4, -1, 15, 9);                      // клюв
+            ctx.fillRect(-7, -half - 6, 5, 6);                      // хохолок
+            ctx.fillRect(0, -half - 10, 5, 10);
+            ctx.fillRect(-half - 5, 1 + wingY, 17, 9);              // крыло
+
+            ctx.fillStyle = BLACK;
+            ctx.fillRect(4, -10, 7, 7);                             // глаз
+
+            ctx.restore();
+
+            // Щит: кольцо вокруг птицы
+            if (shield) {
+                ctx.strokeStyle = YELLOW;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, 30, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        function drawText() {
+            ctx.textAlign = "center";
+
+            // Крупный счёт вверху поля
+            if (gameState !== "start") {
+                ctx.font = "800 54px Manrope, Arial, sans-serif";
+                ctx.lineJoin = "round";
+                ctx.lineWidth = 8;
+                ctx.strokeStyle = BLACK;                  // чёрная обводка, чтобы счёт читался на фоне столба
+                ctx.strokeText(score, WIDTH / 2, 82);
+                ctx.fillStyle = WHITE;
+                ctx.fillText(score, WIDTH / 2, 82);
+            }
+
+            // Короткая надпись («Уровень 2», «Щит получен!»)
+            if (messageTimer > 0) {
+                ctx.globalAlpha = Math.min(1, messageTimer * 2);
+                ctx.font = "800 28px Manrope, Arial, sans-serif";
+                ctx.lineWidth = 6;
+                ctx.strokeStyle = BLACK;
+                ctx.strokeText(message, WIDTH / 2, 136);
+                ctx.fillStyle = YELLOW;
+                ctx.fillText(message, WIDTH / 2, 136);
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        /* ============================================================
+           8. ИГРОВОЙ ЦИКЛ: браузер вызывает эту функцию перед каждым кадром
+           ============================================================ */
+        function loop(time) {
+            // Сколько секунд прошло с прошлого кадра (не больше 0.033, чтобы не было рывков)
+            const dt = Math.min((time - lastTime) / 1000, 0.033);
+            lastTime = time;
+
+            if (gameState === "playing") {
+                update(dt);
+            }
+
+            // На заставке птица плавно покачивается над текстом
+            if (gameState === "start") {
+                bird.x = WIDTH / 2 - BIRD_SIZE / 2;
+                bird.y = 95 + Math.sin(time / 300) * 10;
+            }
+
+            draw(time);
+            requestAnimationFrame(loop);
+        }
+
+        /* ============================================================
+           9. СОБЫТИЯ: что делает игрок
+           ============================================================ */
+
+        // Клик по кнопкам «Начать» и «Ещё раз»
+        startButton.addEventListener("click", startGame);
+        restartButton.addEventListener("click", startGame);
+
+        // Клик мышкой или касание игрового поля: взмах
+        canvas.addEventListener("pointerdown", function () {
+            if (gameState === "playing") {
+                flap();
+            }
+        });
+
+        // Клавиатура: пробел, стрелка вверх или W — взмах, Enter — начать заново
+        document.addEventListener("keydown", function (event) {
+            if (event.repeat) {
+                return;                    // зажатая клавиша не считается за много взмахов
+            }
+
+            if (event.code === "Space" || event.code === "ArrowUp" || event.code === "KeyW") {
+                event.preventDefault();    // чтобы пробел не прокручивал страницу
+                if (gameState === "playing") {
+                    flap();
+                }
+            }
+
+            if (event.code === "Enter" && gameState !== "playing") {
+                startGame();
+            }
+        });
+
+        /* ============================================================
+           10. ЗАПУСК
+           ============================================================ */
+        updateHud();
+        requestAnimationFrame(loop);
+    </script>
+</body>
+</html>
