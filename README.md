@@ -1,4 +1,4 @@
-# My Developer Portfolio — Θεόδωρος
+# My Developer Portfolio
 
 ![Скриншот](screenshot.png)
 
